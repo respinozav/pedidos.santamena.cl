@@ -25,27 +25,25 @@ def upgrade() -> None:
 
     # 2. Backfill para pedidos existentes cruzando cliente.porcentaje_id y producto_id
     table_prefix = f'"{schema}".' if schema else ""
-    try:
+    if bind.dialect.name == "postgresql":
         bind.execute(
             sa.text(
                 f"""
                 UPDATE {table_prefix}detalle_pedidos dp
                 SET codigo_externo = ce.codigo_externo
-                FROM {table_prefix}pedidos p
-                JOIN {table_prefix}clientes c ON c.id = p.cliente_id
-                JOIN {table_prefix}codigo_externo ce 
-                  ON ce.producto_id = dp.producto_id 
-                 AND ce.porcentaje_id = c.porcentaje_id
-                 AND ce.activo = true 
-                 AND ce.eliminado_at IS NULL
+                FROM {table_prefix}pedidos p,
+                     {table_prefix}clientes c,
+                     {table_prefix}codigo_externo ce
                 WHERE dp.pedido_id = p.id
+                  AND c.id = p.cliente_id
+                  AND ce.producto_id = dp.producto_id
+                  AND ce.porcentaje_id = c.porcentaje_id
+                  AND ce.activo = true
+                  AND ce.eliminado_at IS NULL
                   AND dp.codigo_externo IS NULL
                 """
             )
         )
-    except Exception:
-        # Si la tabla aun no tiene datos o es SQLite en tests de memoria, continuar de forma segura
-        pass
 
 
 def downgrade() -> None:

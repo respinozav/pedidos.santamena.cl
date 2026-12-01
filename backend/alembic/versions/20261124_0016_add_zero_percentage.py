@@ -21,7 +21,7 @@ def upgrade() -> None:
 
     # Insertar 0% si no existe
     table_prefix = f'"{schema}".' if schema else ""
-    try:
+    if bind.dialect.name == "postgresql":
         bind.execute(
             sa.text(
                 f"""
@@ -33,8 +33,6 @@ def upgrade() -> None:
                 """
             )
         )
-    except Exception:
-        pass
 
 
 def downgrade() -> None:
