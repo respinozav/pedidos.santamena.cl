@@ -8,6 +8,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: production
 
     steps:
       - name: Checkout code
@@ -15,10 +16,42 @@ jobs:
 
       - name: Deploy to Ubuntu Server
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          DATABASE_HOST: ${{ vars.AWS_HOST_BD }}
+          DATABASE_USER: ${{ vars.AWS_USER_BD }}
+          DATABASE_SCHEMA: ${{ vars.AWS_SCHEME_BD }}
+          DATABASE_PASSWORD: ${{ secrets.AWS_PASSWORD_BD }}
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
+          host: ${{ vars.AWS_HOST }}
+          username: ${{ vars.AWS_USERNAME }}
+          key: ${{ secrets.AWS_PRIVATE_KEY }}
+          envs: DATABASE_HOST,DATABASE_USER,DATABASE_SCHEMA,DATABASE_PASSWORD
           script: |
+            python3 - <<'EOF'
+            import os
+            from pathlib import Path
+
+            env_path = Path("/var/www/pedidos.santamena.cl/.env")
+            updates = {
+                "DATABASE_HOST": os.environ.get("DATABASE_HOST", ""),
+                "DATABASE_USER": os.environ.get("DATABASE_USER", ""),
+                "DATABASE_SCHEMA": os.environ.get("DATABASE_SCHEMA", ""),
+                "DATABASE_PASSWORD": os.environ.get("DATABASE_PASSWORD", ""),
+            }
+            lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+            seen = set()
+            new_lines = []
+            for line in lines:
+                key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
+                if key in updates and updates[key]:
+                    new_lines.append(f"{key}={updates[key]}")
+                    seen.add(key)
+                else:
+                    new_lines.append(line)
+            for key, val in updates.items():
+                if key not in seen and val:
+                    new_lines.append(f"{key}={val}")
+            env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+            EOF
             cd /var/www/pedidos.santamena.cl/deploy
             bash deploy.sh
