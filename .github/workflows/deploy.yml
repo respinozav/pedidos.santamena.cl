@@ -80,3 +80,9 @@ jobs:
               echo "Restarting service: $svc"
               sudo systemctl restart "$svc" || systemctl restart "$svc" || true
             done
+            sleep 2
+            echo "=== Smoke test /api/marcas ==="
+            curl -s -w "\nHTTP_STATUS:%{http_code}\n" http://127.0.0.1:8000/api/marcas || true
+            echo "=== Service unit & journal ==="
+            cat /etc/systemd/system/pedidos-santamena.service || true
+            sudo journalctl -u pedidos-santamena.service -n 50 --no-pager || journalctl -u pedidos-santamena.service -n 50 --no-pager || true
