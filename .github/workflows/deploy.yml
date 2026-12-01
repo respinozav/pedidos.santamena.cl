@@ -83,6 +83,9 @@ jobs:
             sleep 2
             echo "=== Smoke test /api/marcas ==="
             curl -s -w "\nHTTP_STATUS:%{http_code}\n" http://127.0.0.1:8000/api/marcas || true
-            echo "=== Service unit & journal ==="
-            cat /etc/systemd/system/pedidos-santamena.service || true
-            sudo journalctl -u pedidos-santamena.service -n 50 --no-pager || journalctl -u pedidos-santamena.service -n 50 --no-pager || true
+            echo "=== Server .env DB config (no secrets) ==="
+            grep -E '^(DATABASE_HOST|DATABASE_PORT|DATABASE_NAME|DATABASE_SCHEMA|DATABASE_USER)=' /var/www/pedidos.santamena.cl/.env || true
+            echo "=== Alembic current & tables ==="
+            (cd /var/www/pedidos.santamena.cl/backend && /var/www/pedidos.santamena.cl/backend/venv/bin/alembic current && /var/www/pedidos.santamena.cl/backend/venv/bin/python3 -c "from app.core.database import engine; from sqlalchemy import text; c=engine.connect(); print('DB:', c.execute(text('SELECT current_database(), current_schema()')).fetchone()); print('Tables:', [r[0] for r in c.execute(text(\"SELECT tablename FROM pg_tables WHERE schemaname = current_schema()\")).fetchall()])") || true
+            echo "=== Journal last 30 ==="
+            sudo journalctl -u pedidos-santamena.service -n 30 --no-pager || true
