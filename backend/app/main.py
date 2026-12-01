@@ -23,5 +23,19 @@ app.include_router(router)
 
 
 @app.get("/api/health", tags=["Sistema"])
-def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+def health_check() -> dict[str, object]:
+    from sqlalchemy import text
+    from app.core.database import engine
+    with engine.connect() as conn:
+        db_info = conn.execute(text("SELECT current_database(), current_schema()")).fetchone()
+        sp = conn.execute(text("SHOW search_path")).fetchone()
+        marcas = conn.execute(text("SELECT to_regclass('marcas'), to_regclass('bdsantamena.marcas')")).fetchone()
+    return {
+        "status": "ok",
+        "settings_host": settings.database_host,
+        "settings_db": settings.database_name,
+        "settings_schema": settings.database_schema,
+        "db_info": list(db_info) if db_info else None,
+        "search_path": sp[0] if sp else None,
+        "marcas": list(marcas) if marcas else None,
+    }
