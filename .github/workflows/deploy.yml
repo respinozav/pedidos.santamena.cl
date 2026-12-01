@@ -31,27 +31,52 @@ jobs:
             import os
             from pathlib import Path
 
-            env_path = Path("/var/www/pedidos.santamena.cl/.env")
+            base = Path("/var/www/pedidos.santamena.cl")
             updates = {
                 "DATABASE_HOST": os.environ.get("DATABASE_HOST", ""),
                 "DATABASE_USER": os.environ.get("DATABASE_USER", ""),
                 "DATABASE_SCHEMA": os.environ.get("DATABASE_SCHEMA", ""),
                 "DATABASE_PASSWORD": os.environ.get("DATABASE_PASSWORD", ""),
             }
-            lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
-            seen = set()
-            new_lines = []
-            for line in lines:
-                key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
-                if key in updates and updates[key]:
-                    new_lines.append(f"{key}={updates[key]}")
-                    seen.add(key)
-                else:
-                    new_lines.append(line)
-            for key, val in updates.items():
-                if key not in seen and val:
-                    new_lines.append(f"{key}={val}")
-            env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+            targets = [base / ".env"]
+            for p in base.rglob(".env"):
+                if ".venv" not in p.parts and "node_modules" not in p.parts and p not in targets:
+                    targets.append(p)
+            for env_path in targets:
+                lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+                seen = set()
+                new_lines = []
+                for line in lines:
+                    key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
+                    if key in updates and updates[key]:
+                        new_lines.append(f"{key}={updates[key]}")
+                        seen.add(key)
+                    else:
+                        new_lines.append(line)
+                for key, val in updates.items():
+                    if key not in seen and val:
+                        new_lines.append(f"{key}={val}")
+                env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+                print(f"Updated env: {env_path}")
             EOF
             cd /var/www/pedidos.santamena.cl/deploy
             bash deploy.sh
+            for ini in $(find /var/www/pedidos.santamena.cl -maxdepth 4 -name "alembic.ini" 2>/dev/null); do
+              backend_dir=$(dirname "$ini")
+              root_dir=$(dirname "$backend_dir")
+              alembic_bin=""
+              for cand in "$root_dir/.venv/bin/alembic" "$backend_dir/.venv/bin/alembic" "$root_dir/venv/bin/alembic" "$backend_dir/venv/bin/alembic" "/var/www/pedidos.santamena.cl/.venv/bin/alembic"; do
+                if [ -x "$cand" ]; then
+                  alembic_bin="$cand"
+                  break
+                fi
+              done
+              if [ -n "$alembic_bin" ]; then
+                echo "Running migrations in $backend_dir using $alembic_bin"
+                (cd "$backend_dir" && "$alembic_bin" upgrade head)
+              fi
+            done
+            for svc in $(systemctl list-units --type=service --state=running --no-legend | awk '{print $1}' | grep -iE 'santamena|pedidos|uvicorn|fastapi' || true); do
+              echo "Restarting service: $svc"
+              sudo systemctl restart "$svc" || systemctl restart "$svc" || true
+            done
