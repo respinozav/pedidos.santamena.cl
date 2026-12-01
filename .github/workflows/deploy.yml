@@ -76,6 +76,9 @@ jobs:
                 (cd "$backend_dir" && "$alembic_bin" upgrade head)
               fi
             done
+            sudo mkdir -p /etc/systemd/system/pedidos-santamena.service.d
+            printf '[Service]\nEnvironmentFile=/var/www/pedidos.santamena.cl/.env\n' | sudo tee /etc/systemd/system/pedidos-santamena.service.d/override.conf >/dev/null
+            sudo systemctl daemon-reload
             for svc in $(systemctl list-units --type=service --state=running --no-legend | awk '{print $1}' | grep -iE 'santamena|pedidos|uvicorn|fastapi' || true); do
               echo "Restarting service: $svc"
               sudo systemctl restart "$svc" || systemctl restart "$svc" || true
