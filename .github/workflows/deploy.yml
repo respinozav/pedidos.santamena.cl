@@ -81,11 +81,6 @@ jobs:
               sudo systemctl restart "$svc" || systemctl restart "$svc" || true
             done
             sleep 2
-            echo "=== Clean env-i check (simulating systemd) ==="
-            (cd /var/www/pedidos.santamena.cl/backend && env -i PATH="/var/www/pedidos.santamena.cl/backend/venv/bin:/usr/bin:/bin" /var/www/pedidos.santamena.cl/backend/venv/bin/python3 -c "from app.core.config import get_settings; from app.core.database import engine; from sqlalchemy import text; st = get_settings(); print('Settings:', repr(st.database_host), repr(st.database_name), repr(st.database_schema), repr(st.database_user)); c = engine.connect(); print('DB:', c.execute(text('SELECT current_database(), current_schema()')).fetchone()); print('search_path:', c.execute(text('SHOW search_path')).fetchone()); print('marcas exists:', c.execute(text(\"SELECT to_regclass('marcas')\")).fetchone())") || true
-            echo "=== Systemd & port 8000 ==="
-            systemctl show pedidos-santamena.service -p MainPID -p Environment -p EnvironmentFiles -p DropInPaths || true
-            ps aux | grep -E 'uvicorn|8000' || true
-            sudo ss -tlnp | grep 8000 || ss -tlnp | grep 8000 || true
             echo "=== Smoke test /api/marcas ==="
             curl -s -w "\nHTTP_STATUS:%{http_code}\n" http://127.0.0.1:8000/api/marcas || true
+            sudo journalctl -u pedidos-santamena.service -n 20 --no-pager || true
