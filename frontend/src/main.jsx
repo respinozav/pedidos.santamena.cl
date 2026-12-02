@@ -423,12 +423,18 @@ function ProductManager({ categories = [] }) {
       setError("");
       await loadProducts();
     } catch (requestError) {
+      const statusCode = requestError?.response?.status;
       const detail = requestError?.response?.data?.detail;
-      const message = Array.isArray(detail)
-        ? detail[0]?.msg
-        : typeof detail === "string"
-          ? detail
-          : null;
+      const message =
+        statusCode === 413
+          ? "La imagen supera el límite de tamaño del servidor (HTTP 413). Usa una imagen más liviana (menor a 700 KB) o amplía client_max_body_size en Nginx."
+          : Array.isArray(detail)
+            ? detail[0]?.msg
+            : typeof detail === "string"
+              ? detail
+              : statusCode
+                ? `No fue posible guardar el producto (HTTP ${statusCode}).`
+                : null;
       setError(
         message || "No fue posible guardar el producto. Revisa sus datos.",
       );
