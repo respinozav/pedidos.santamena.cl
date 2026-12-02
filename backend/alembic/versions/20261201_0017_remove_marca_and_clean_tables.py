@@ -45,14 +45,17 @@ def upgrade() -> None:
     )
     op.create_index("ix_productos_categoria_id", "productos", ["categoria_id"], schema=schema)
 
-    # 3. Eliminar marca_id de productos
+    # 3. Eliminar marca_id de productos (independiente del nombre de constraint/indice)
     op.drop_index("ix_productos_marca_id", table_name="productos", schema=schema, if_exists=True)
-    op.drop_constraint("productos_marca_id_fkey", "productos", schema=schema, type_="foreignkey")
+    bind.execute(sa.text(f"ALTER TABLE {table_prefix}productos DROP CONSTRAINT IF EXISTS fk_productos_marca_id_marcas"))
+    bind.execute(sa.text(f"ALTER TABLE {table_prefix}productos DROP CONSTRAINT IF EXISTS productos_marca_id_fkey"))
     op.drop_column("productos", "marca_id", schema=schema)
 
     # 4. Eliminar tabla marcas
     op.drop_index("ix_marcas_nombre_categoria", table_name="marcas", schema=schema, if_exists=True)
-    op.drop_table("marcas", schema=schema)
+    op.drop_index("ix_marcas_categoria_id", table_name="marcas", schema=schema, if_exists=True)
+    op.drop_index("ix_marcas_nombre", table_name="marcas", schema=schema, if_exists=True)
+    bind.execute(sa.text(f"DROP TABLE IF EXISTS {table_prefix}marcas CASCADE"))
 
 
 def downgrade() -> None:

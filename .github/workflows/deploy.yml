@@ -73,7 +73,7 @@ jobs:
               done
               if [ -n "$alembic_bin" ]; then
                 echo "Running migrations in $backend_dir using $alembic_bin"
-                (cd "$backend_dir" && "$alembic_bin" upgrade head)
+                (cd "$backend_dir" && "$alembic_bin" upgrade head) || exit 1
               fi
             done
             sudo mkdir -p /etc/systemd/system/pedidos-santamena.service.d
