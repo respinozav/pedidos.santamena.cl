@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import { Boxes, CheckCircle2, ClipboardList, Eye, FolderTree, Hash, LayoutDashboard, LogOut, MapPin, Menu, Package, Pencil, Percent, Plus, Save, Search, Settings, ShoppingBag, Tag, Users, X } from "lucide-react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./styles.css";
-import { api, setAdminToken } from "./services/api";
+import { api, getStoredAdminToken, setAdminToken, setUnauthorizedHandler } from "./services/api";
+
+const CUSTOMER_STORAGE_KEY = "santamena_customer";
+const ADMIN_SECTION_STORAGE_KEY = "santamena_admin_section";
 import Swal from "sweetalert2";
 
 const money = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP" });
@@ -2571,8 +2574,24 @@ function AdminDashboard({ onLogout }) {
   const [editUsesCustomerPercentage, setEditUsesCustomerPercentage] = useState(true);
   const [editPercentage, setEditPercentage] = useState("0");
   const [saving, setSaving] = useState(false);
-  const [section, setSection] = useState("summary");
-  const [configurationOpen, setConfigurationOpen] = useState(false);
+  const [section, setSection] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || "summary";
+    } catch {
+      return "summary";
+    }
+  });
+  const [configurationOpen, setConfigurationOpen] = useState(() =>
+    ["users", "customers", "percentages", "external-codes"].includes(section)
+  );
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(ADMIN_SECTION_STORAGE_KEY, section);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [section]);
 
   async function loadCategories() {
     try {
@@ -3204,15 +3223,44 @@ function Shop({ customer, onLogout }) {
   );
 }
 
+function getStoredCustomer() {
+  try {
+    const raw = window.sessionStorage.getItem(CUSTOMER_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 function App() {
-  const [customer, setCustomer] = useState(null);
-  const [view, setView] = useState("customer-access");
+  const [customer, setCustomer] = useState(getStoredCustomer);
+  const [view, setView] = useState(() => (getStoredAdminToken() ? "admin-dashboard" : "customer-access"));
+
+  function handleCustomerAccess(customerData) {
+    try {
+      window.sessionStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(customerData));
+    } catch {
+      // Ignore storage errors
+    }
+    setCustomer(customerData);
+  }
 
   function closeSession() {
     setAdminToken(null);
+    try {
+      window.sessionStorage.removeItem(CUSTOMER_STORAGE_KEY);
+      window.sessionStorage.removeItem(ADMIN_SECTION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     setCustomer(null);
     setView("customer-access");
   }
+
+  useEffect(() => {
+    setUnauthorizedHandler(closeSession);
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     const timers = new Map();
@@ -3264,7 +3312,7 @@ function App() {
   if (customer) return <SessionInactivityGuard onTimeout={closeSession}><Shop customer={customer} onLogout={closeSession} /></SessionInactivityGuard>;
   if (view === "admin-dashboard") return <SessionInactivityGuard onTimeout={closeSession}><AdminDashboard onLogout={closeSession} /></SessionInactivityGuard>;
   if (view === "admin-access") return <AdminAccess onLogin={() => setView("admin-dashboard")} onCustomerAccess={() => setView("customer-access")} />;
-  return <Access onAccess={setCustomer} onAdminAccess={() => setView("admin-access")} />;
+  return <Access onAccess={handleCustomerAccess} onAdminAccess={() => setView("admin-access")} />;
 }
 
 createRoot(document.getElementById("root")).render(<StrictMode><App /></StrictMode>);
