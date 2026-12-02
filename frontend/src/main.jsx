@@ -362,6 +362,46 @@ function ProductManager({ categories = [] }) {
     setError("");
   }
 
+  async function downscaleJpegForTransfer(file, maxTransferBytes = 680 * 1024) {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+      const maxDim = 1600;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      }
+      for (let step = 0; step < 5; step += 1) {
+        canvas.width = width;
+        canvas.height = height;
+        ctx.drawImage(img, 0, 0, width, height);
+        for (const quality of [0.86, 0.76, 0.66]) {
+          const blob = await new Promise((resolve) =>
+            canvas.toBlob(resolve, "image/jpeg", quality)
+          );
+          if (blob && blob.size <= maxTransferBytes) {
+            return blob;
+          }
+        }
+        width = Math.max(1, Math.round(width * 0.78));
+        height = Math.max(1, Math.round(height * 0.78));
+      }
+      return file;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   async function attachImage(event) {
     const [file] = event.target.files;
     if (!file) return;
@@ -393,17 +433,27 @@ function ProductManager({ categories = [] }) {
       return;
     }
     setError("");
+    const originalKb = Math.round(file.size / 1024);
+    let uploadBlob = file;
+    if (file.size > maxBytes) {
+      setOptimizingImage(true);
+      setImageNotice(`La imagen pesa ${originalKb} KB y supera el máximo de 400 KB. Reduciendo automáticamente...`);
+      if (file.size > 680 * 1024) {
+        try {
+          uploadBlob = await downscaleJpegForTransfer(file);
+        } catch {
+          uploadBlob = file;
+        }
+      }
+    }
     const reader = new FileReader();
     reader.onload = async () => {
       const base64 = String(reader.result).split(",")[1];
       if (file.size <= maxBytes) {
         setField("imagen_url", base64);
-        setImageNotice(`Vista previa lista (${Math.round(file.size / 1024)} KB, dentro del máximo de 400 KB).`);
+        setImageNotice(`Vista previa lista (${originalKb} KB, dentro del máximo de 400 KB).`);
         return;
       }
-      const originalKb = Math.round(file.size / 1024);
-      setOptimizingImage(true);
-      setImageNotice(`La imagen pesa ${originalKb} KB y supera el máximo de 400 KB. Reduciendo automáticamente...`);
       try {
         const { data } = await api.post("/productos/optimizar-imagen", { imagen_url: base64 });
         setField("imagen_url", data.imagen_url);
@@ -425,7 +475,7 @@ function ProductManager({ categories = [] }) {
         setOptimizingImage(false);
       }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(uploadBlob);
   }
 
   async function saveProduct(event) {
@@ -3615,7 +3665,9 @@ function App() {
         dismiss.className = "btn-close";
         dismiss.type = "button";
         dismiss.setAttribute("aria-label", "Cerrar mensaje");
-        dismiss.addEventListener("click", () => alert.remove(), { once: true });
+        dismiss.addEventListener("click", () => {
+          alert.style.display = "none";
+        });
         alert.append(dismiss);
       }
       timers.set(alert, window.setTimeout(() => {
