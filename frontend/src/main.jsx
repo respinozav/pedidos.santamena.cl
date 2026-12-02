@@ -360,19 +360,32 @@ function ProductManager({ categories = [] }) {
     setError("");
   }
 
-  function attachImage(event) {
+  async function attachImage(event) {
     const [file] = event.target.files;
     if (!file) return;
-    if (file.type !== "image/jpeg" || !/\.jpe?g$/i.test(file.name)) {
-      setError("Adjunta solo una imagen JPG.");
+    if ((file.type && file.type !== "image/jpeg") || !/\.jpe?g$/i.test(file.name)) {
+      setError("Adjunta solo una imagen JPG o JPEG.");
       event.target.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("La imagen JPG no puede superar 5 MB.");
+      setError("La imagen JPEG no puede superar 5 MB.");
       event.target.value = "";
       return;
     }
+    try {
+      const header = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+      if (header[0] !== 0xff || header[1] !== 0xd8 || header[2] !== 0xff) {
+        setError("El archivo seleccionado no es un JPEG válido (solo se permiten imágenes .jpg o .jpeg reales).");
+        event.target.value = "";
+        return;
+      }
+    } catch {
+      setError("No fue posible validar el archivo JPEG.");
+      event.target.value = "";
+      return;
+    }
+    setError("");
     const reader = new FileReader();
     reader.onload = () =>
       setField("imagen_url", String(reader.result).split(",")[1]);
@@ -383,7 +396,7 @@ function ProductManager({ categories = [] }) {
     event.preventDefault();
     const payload = {
       ...form,
-      nombre: form.nombre.trim().toUpperCase(),
+      nombre: form.nombre.trim(),
       precio: Number(form.precio),
       cantidad: Number(form.cantidad),
       imagen_url: form.imagen_url || null,
@@ -409,9 +422,15 @@ function ProductManager({ categories = [] }) {
       setForm(blankProduct);
       setError("");
       await loadProducts();
-    } catch {
+    } catch (requestError) {
+      const detail = requestError?.response?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail[0]?.msg
+        : typeof detail === "string"
+          ? detail
+          : null;
       setError(
-        "No fue posible guardar el producto. Revisa sus datos.",
+        message || "No fue posible guardar el producto. Revisa sus datos.",
       );
     } finally {
       setSaving(false);
