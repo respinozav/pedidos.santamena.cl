@@ -8,26 +8,31 @@ LOGO_PATH = Path(__file__).resolve().parents[2] / "assets" / "santa-mena-logo.jp
 
 
 def _apply_logo_watermark(image: Image.Image) -> Image.Image:
-    """Overlay a semi-transparent Santa Mena logo watermark in the bottom-right corner."""
+    """Overlay a larger semi-transparent Santa Mena logo watermark centered on the image."""
     if not LOGO_PATH.is_file():
         return image
 
     with Image.open(LOGO_PATH) as raw_logo:
         logo = ImageOps.exif_transpose(raw_logo).convert("RGBA")
 
-    target_width = max(48, min(180, int(image.width * 0.2)))
+    target_width = max(100, int(image.width * 0.5))
     ratio = target_width / max(1, logo.width)
     target_height = max(1, int(logo.height * ratio))
+
+    max_height = max(80, int(image.height * 0.65))
+    if target_height > max_height:
+        target_height = max_height
+        target_width = max(1, int(logo.width * (target_height / max(1, logo.height))))
+
     logo = logo.resize((target_width, target_height), Image.Resampling.LANCZOS)
 
     # Make near-white background transparent and keep logo strokes semi-transparent.
-    alpha = logo.convert("L").point(lambda lum: 0 if lum > 235 else 140)
+    alpha = logo.convert("L").point(lambda lum: 0 if lum > 235 else 115)
     logo.putalpha(alpha)
 
     base = image.convert("RGBA")
-    margin = max(10, int(min(base.width, base.height) * 0.03))
-    pos_x = max(0, base.width - target_width - margin)
-    pos_y = max(0, base.height - target_height - margin)
+    pos_x = max(0, (base.width - target_width) // 2)
+    pos_y = max(0, (base.height - target_height) // 2)
 
     overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
     overlay.paste(logo, (pos_x, pos_y), logo)
