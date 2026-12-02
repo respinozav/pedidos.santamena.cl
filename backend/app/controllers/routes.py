@@ -576,13 +576,26 @@ def list_customers(database: DatabaseSession, _: AdminUser) -> list[Cliente]:
     )
 
 
+def _resolve_customer_percentage(database: DatabaseSession, porcentaje_id: UUID | None) -> Decimal | None:
+    if not porcentaje_id:
+        return None
+    pct = database.get(Porcentaje, porcentaje_id)
+    if not pct or pct.eliminado_at:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Porcentaje no encontrado")
+    if pct.valor <= Decimal("0.00"):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "No se puede asignar 0% a un cliente; todos los clientes ya ven los productos de 0%",
+        )
+    return pct.valor
+
+
 @router.post("/clientes", response_model=CustomerOutput, status_code=status.HTTP_201_CREATED, tags=["Clientes"])
 def create_customer(payload: CustomerInput, database: DatabaseSession, _: AdminUser) -> Cliente:
     values = payload.model_dump()
-    if payload.porcentaje_id:
-        pct = database.get(Porcentaje, payload.porcentaje_id)
-        if pct and not pct.eliminado_at:
-            values["porcentaje"] = pct.valor
+    resolved_pct = _resolve_customer_percentage(database, payload.porcentaje_id)
+    if resolved_pct is not None:
+        values["porcentaje"] = resolved_pct
     entity = Repository(Cliente, database).add(Cliente(**values))
     database.commit()
     database.refresh(entity, attribute_names=["direcciones", "porcentaje_rel"])
@@ -595,10 +608,9 @@ def update_customer(customer_id: UUID, payload: CustomerInput, database: Databas
     if not entity or entity.eliminado_at:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cliente no encontrado")
     values = payload.model_dump()
-    if payload.porcentaje_id:
-        pct = database.get(Porcentaje, payload.porcentaje_id)
-        if pct and not pct.eliminado_at:
-            values["porcentaje"] = pct.valor
+    resolved_pct = _resolve_customer_percentage(database, payload.porcentaje_id)
+    if resolved_pct is not None:
+        values["porcentaje"] = resolved_pct
     Repository(Cliente, database).update(entity, values)
     database.commit()
     database.refresh(entity, attribute_names=["direcciones", "porcentaje_rel"])
