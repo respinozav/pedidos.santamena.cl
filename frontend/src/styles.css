@@ -192,8 +192,16 @@ button, input { font: inherit; }
 .product-code-list { display: flex; flex-wrap: wrap; gap: .25rem; min-width: 0; }
 .product-mobile-codes { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
 .product-code-pill { background: #f1f5f9; border-radius: 4px; color: #334155; font-size: .72rem; font-weight: 700; max-width: 100%; overflow: hidden; padding: .12rem .38rem; text-overflow: ellipsis; white-space: nowrap; }
-.product-thumb { align-items: center; background: var(--sky); border-radius: 5px; color: var(--blue); display: inline-flex; flex: 0 0 35px; height: 35px; justify-content: center; overflow: hidden; width: 35px; }
+.product-thumb { align-items: center; background: var(--sky); border-radius: 5px; color: var(--blue); display: inline-flex; flex: 0 0 35px; height: 35px; justify-content: center; overflow: hidden; position: relative; width: 35px; }
 .product-thumb img { height: 100%; object-fit: cover; width: 100%; }
+.product-thumb-button { border: 0; cursor: pointer; padding: 0; }
+.product-thumb-zoom { align-items: center; background: rgb(16 42 67 / 78%); border-radius: 999px; bottom: 2px; color: #fff; display: inline-flex; height: 17px; justify-content: center; position: absolute; right: 2px; width: 17px; }
+.product-image { position: relative; }
+.product-zoom-btn { align-items: center; background: rgb(255 255 255 / 92%); border: 1px solid var(--line); border-radius: 999px; bottom: .5rem; color: var(--navy); cursor: pointer; display: inline-flex; height: 30px; justify-content: center; position: absolute; right: .5rem; width: 30px; }
+.product-zoom-btn:hover { background: #fff; color: var(--blue); }
+.image-zoom-modal { max-width: 680px; width: min(94vw, 680px); }
+.image-zoom-body { align-items: center; display: flex; justify-content: center; padding: 1rem; }
+.image-zoom-body img { border-radius: 6px; max-height: 75vh; max-width: 100%; object-fit: contain; }
 .product-form-grid { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
 .product-form-wide { grid-column: 1 / -1; }
 .form-text { color: var(--muted); display: block; font-size: .76rem; margin-top: .35rem; }

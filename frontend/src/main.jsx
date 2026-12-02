@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Boxes, CheckCircle2, ClipboardList, Download, Eye, FolderTree, Hash, LayoutDashboard, LogOut, MapPin, Menu, Package, Pencil, Percent, Plus, Save, Search, Settings, ShoppingBag, Tag, Users, X } from "lucide-react";
+import { Boxes, CheckCircle2, ClipboardList, Download, Eye, FolderTree, Hash, LayoutDashboard, LogOut, MapPin, Menu, Package, Pencil, Percent, Plus, Save, Search, Settings, ShoppingBag, Tag, Users, X, ZoomIn } from "lucide-react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./styles.css";
 import { api, getStoredAdminToken, setAdminToken, setUnauthorizedHandler } from "./services/api";
@@ -136,6 +136,39 @@ function AdminAccess({ onLogin, onCustomerAccess }) {
   </form></main>;
 }
 
+function ImageZoomModal({ image, onClose }) {
+  if (!image) return null;
+  return (
+    <div className="modal-backdrop-custom" onClick={onClose}>
+      <section
+        className="category-modal image-zoom-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={image.title || "Vista previa de imagen"}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header>
+          <div>
+            <p className="eyebrow">IMAGEN DEL PRODUCTO</p>
+            <h2>{image.title || "Producto"}</h2>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Cerrar imagen"
+          >
+            <X size={19} />
+          </button>
+        </header>
+        <div className="modal-body-custom image-zoom-body">
+          <img src={image.src} alt={image.title || "Producto"} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function useTablePagination(items, initialRowsPerPage = 10) {
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(initialRowsPerPage);
@@ -234,6 +267,7 @@ function ProductManager({ categories = [] }) {
   const [error, setError] = useState("");
   const [imageNotice, setImageNotice] = useState("");
   const [optimizingImage, setOptimizingImage] = useState(false);
+  const [zoomImage, setZoomImage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -700,13 +734,29 @@ function ProductManager({ categories = [] }) {
               {paginatedRows.map(({ key, item, extList }) => (
                 <div className="product-row" key={key}>
                   <div className="product-name">
-                    <span className="product-thumb">
-                      {imageSource(item.imagen_url) ? (
+                    {imageSource(item.imagen_url) ? (
+                      <button
+                        type="button"
+                        className="product-thumb product-thumb-button"
+                        onClick={() =>
+                          setZoomImage({
+                            src: imageSource(item.imagen_url),
+                            title: item.nombre,
+                          })
+                        }
+                        aria-label={`Ver imagen de ${item.nombre}`}
+                        title="Ver imagen"
+                      >
                         <img src={imageSource(item.imagen_url)} alt="" />
-                      ) : (
+                        <span className="product-thumb-zoom">
+                          <ZoomIn size={12} />
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="product-thumb">
                         <Package size={18} />
-                      )}
-                    </span>
+                      </span>
+                    )}
                     <div>
                       <strong>{item.nombre}</strong>
                       <small>#{item.codigointerno || item.codigo}</small>
@@ -969,6 +1019,18 @@ function ProductManager({ categories = [] }) {
                 <div className="image-preview">
                   <img src={imageSource(form.imagen_url)} alt="Vista previa" />
                   <button
+                    className="btn btn-outline-primary btn-sm"
+                    type="button"
+                    onClick={() =>
+                      setZoomImage({
+                        src: imageSource(form.imagen_url),
+                        title: form.nombre || "Vista previa",
+                      })
+                    }
+                  >
+                    <ZoomIn size={15} /> Ver imagen
+                  </button>
+                  <button
                     className="btn btn-link btn-sm"
                     type="button"
                     onClick={() => {
@@ -1024,6 +1086,7 @@ function ProductManager({ categories = [] }) {
           </form>
         </div>
       )}
+      <ImageZoomModal image={zoomImage} onClose={() => setZoomImage(null)} />
     </>
   );
 }
@@ -1044,6 +1107,7 @@ function UserManager() {
   const [error, setError] = useState("");
   const [imageNotice, setImageNotice] = useState("");
   const [optimizingImage, setOptimizingImage] = useState(false);
+  const [zoomImage, setZoomImage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -1779,6 +1843,7 @@ function ExternalCodeManager() {
   const [error, setError] = useState("");
   const [imageNotice, setImageNotice] = useState("");
   const [optimizingImage, setOptimizingImage] = useState(false);
+  const [zoomImage, setZoomImage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -3104,6 +3169,7 @@ function Shop({ customer, onLogout }) {
   const [cart, setCart] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(customer.direcciones?.find((address) => address.principal && address.activo)?.id ?? customer.direcciones?.find((address) => address.activo)?.id ?? "");
   const [section, setSection] = useState("create");
+  const [zoomImage, setZoomImage] = useState(null);
   const [orders, setOrders] = useState([]);
   const [historyFilters, setHistoryFilters] = useState({ estado: "Pedido", codigo: "", desde: "", hasta: "" });
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -3467,10 +3533,26 @@ function Shop({ customer, onLogout }) {
                     <article className="product" key={product.id}>
                       <div className="product-image">
                         {productImageSource(product.imagen_url) ? (
-                          <img
-                            src={productImageSource(product.imagen_url)}
-                            alt=""
-                          />
+                          <>
+                            <img
+                              src={productImageSource(product.imagen_url)}
+                              alt=""
+                            />
+                            <button
+                              type="button"
+                              className="product-zoom-btn"
+                              onClick={() =>
+                                setZoomImage({
+                                  src: productImageSource(product.imagen_url),
+                                  title: product.nombre,
+                                })
+                              }
+                              aria-label={`Ampliar imagen de ${product.nombre}`}
+                              title="Ver imagen"
+                            >
+                              <ZoomIn size={16} />
+                            </button>
+                          </>
                         ) : (
                           <Package size={30} />
                         )}
@@ -3599,6 +3681,7 @@ function Shop({ customer, onLogout }) {
           )}
         </div>
       </section>
+      <ImageZoomModal image={zoomImage} onClose={() => setZoomImage(null)} />
     </main>
   );
 }
