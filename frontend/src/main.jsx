@@ -166,6 +166,8 @@ function ProductManager({ categories = [] }) {
   const categoryName = (id) =>
     categories.find((category) => category.id === id)?.nombre ?? "Sin categoría";
 
+  const adminPageSize = 1000;
+
   async function loadProducts() {
     try {
       const { data } = await api.get("/admin/productos", {
@@ -174,7 +176,7 @@ function ProductManager({ categories = [] }) {
           search: productSearch.trim() || undefined,
           stock_lt: stockThreshold === "" ? undefined : Number(stockThreshold),
           page,
-          page_size: 10,
+          page_size: adminPageSize,
         },
       });
       setProducts(data.items);
@@ -245,18 +247,9 @@ function ProductManager({ categories = [] }) {
   }, [categories, loading]);
 
   useEffect(() => {
-    document.querySelectorAll(".product-table .product-row").forEach((row) => {
-      row.children[3]?.classList.toggle(
-        "stock-critical",
-        Number(row.children[3]?.textContent) <= 0,
-      );
-    });
-  }, [products]);
-
-  useEffect(() => {
     const table = document.querySelector(".product-table");
-    if (!table || totalProducts <= 10) return undefined;
-    const totalPages = Math.ceil(totalProducts / 10);
+    if (!table || totalProducts <= adminPageSize) return undefined;
+    const totalPages = Math.ceil(totalProducts / adminPageSize);
     const pager = document.createElement("nav");
     pager.className = "product-pagination";
     pager.setAttribute("aria-label", "Paginación de productos");
@@ -428,14 +421,22 @@ function ProductManager({ categories = [] }) {
             <div className="product-table mt-4">
               <div className="product-table-head">
                 <span>Producto</span>
-                <span className="d-none d-md-block">Categoría</span>
+                <span>Categoría</span>
+                <span>%</span>
+                <span>Cód. Externo</span>
                 <span>Precio</span>
                 <span>Stock</span>
                 <span>Tributación</span>
                 <span>Estado</span>
                 <span>Acciones</span>
               </div>
-              {products.map((item) => (
+              {products.map((item) => {
+                const externalCodes = item.codigos_externos ?? [];
+                const formatPct = (ext) =>
+                  ext.porcentaje_valor !== null && ext.porcentaje_valor !== undefined
+                    ? `${Number(ext.porcentaje_valor)}%`
+                    : ext.porcentaje_nombre || "-";
+                return (
                 <div className="product-row" key={item.id}>
                   <div className="product-name">
                     <span className="product-thumb">
@@ -448,13 +449,46 @@ function ProductManager({ categories = [] }) {
                     <div>
                       <strong>{item.nombre}</strong>
                       <small>#{item.codigointerno || item.codigo}</small>
+                      {externalCodes.length > 0 && (
+                        <div className="product-mobile-codes d-md-none">
+                          {externalCodes.map((ext) => (
+                            <span className="product-code-pill" key={ext.id}>
+                              {formatPct(ext)} · #{ext.codigo_externo}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <span className="d-none d-md-block product-category">
+                  <span className="product-category">
                     {item.categoria?.nombre || categoryName(item.categoria_id)}
                   </span>
+                  <div className="product-code-list">
+                    {externalCodes.length ? (
+                      externalCodes.map((ext) => (
+                        <span className="product-code-pill" key={ext.id}>
+                          {formatPct(ext)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-muted">-</span>
+                    )}
+                  </div>
+                  <div className="product-code-list">
+                    {externalCodes.length ? (
+                      externalCodes.map((ext) => (
+                        <span className="product-code-pill" key={ext.id}>
+                          #{ext.codigo_externo}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-muted">-</span>
+                    )}
+                  </div>
                   <strong>{money.format(item.precio)}</strong>
-                  <span>{Number(item.cantidad)}</span>
+                  <span className={Number(item.cantidad) <= 0 ? "stock-critical" : undefined}>
+                    {Number(item.cantidad)}
+                  </span>
                   <span className={item.afecto ? "tax-status tax-status-taxable" : "tax-status tax-status-exempt"}>
                     {item.afecto ? "Afecto" : "Exento"}
                   </span>
@@ -473,7 +507,8 @@ function ProductManager({ categories = [] }) {
                     <Pencil size={16} />
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

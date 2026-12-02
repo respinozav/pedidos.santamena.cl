@@ -74,6 +74,15 @@ class ProductInput(BaseModel):
         return value
 
 
+class ProductExternalCodeSummary(ORMModel):
+    id: UUID
+    codigo_externo: int
+    porcentaje_id: UUID
+    porcentaje_valor: Decimal | None = None
+    porcentaje_nombre: str | None = None
+    activo: bool = True
+
+
 class ProductOutput(ProductInput, ORMModel):
     id: UUID
     codigointerno: str
@@ -81,6 +90,7 @@ class ProductOutput(ProductInput, ORMModel):
     categoria_id: UUID
     categoria: CategoryOutput | None = None
     precio_cliente: Decimal | None = None
+    codigos_externos: list[ProductExternalCodeSummary] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def sync_legacy_fields(self) -> "ProductOutput":

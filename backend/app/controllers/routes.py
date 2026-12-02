@@ -30,6 +30,7 @@ from app.schemas.dto import (
     OrderStatusUpdate,
     PercentageInput,
     PercentageOutput,
+    ProductExternalCodeSummary,
     ProductInput,
     ProductOutput,
     ProductPage,
@@ -243,7 +244,7 @@ def list_admin_products(
     search: str | None = Query(default=None, max_length=180),
     stock_lt: Decimal | None = None,
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=10, ge=1, le=10),
+    page_size: int = Query(default=10, ge=1, le=5000),
 ) -> ProductPage:
     statement = (
         select(Producto)
@@ -254,14 +255,57 @@ def list_admin_products(
         statement = statement.where(Producto.categoria_id == category_id)
     search_text = search if isinstance(search, str) else getattr(search, "default", None)
     if search_text:
-        statement = statement.where(
-            Producto.nombre.ilike(f"%{search_text}%") | Producto.codigointerno.ilike(f"%{search_text}%")
+        trimmed = search_text.strip()
+        filters = (
+            Producto.nombre.ilike(f"%{trimmed}%")
+            | Producto.codigointerno.ilike(f"%{trimmed}%")
         )
+        if trimmed.isdigit():
+            filters = filters | Producto.id.in_(
+                select(CodigoExterno.producto_id).where(
+                    CodigoExterno.codigo_externo == int(trimmed),
+                    CodigoExterno.eliminado_at.is_(None),
+                )
+            )
+        statement = statement.where(filters)
     if stock_lt is not None:
         statement = statement.where(Producto.cantidad < stock_lt)
     total = database.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    products = database.scalars(statement.order_by(Producto.nombre).offset((page - 1) * page_size).limit(page_size))
-    return ProductPage(items=list(products), total=total, page=page, page_size=page_size)
+    products = list(
+        database.scalars(statement.order_by(Producto.nombre).offset((page - 1) * page_size).limit(page_size))
+    )
+
+    ext_by_product: dict[UUID, list[ProductExternalCodeSummary]] = {}
+    if products:
+        product_ids = [item.id for item in products]
+        ext_rows = database.execute(
+            select(CodigoExterno, Porcentaje)
+            .join(Porcentaje, CodigoExterno.porcentaje_id == Porcentaje.id)
+            .where(
+                CodigoExterno.producto_id.in_(product_ids),
+                CodigoExterno.eliminado_at.is_(None),
+            )
+            .order_by(Porcentaje.valor, CodigoExterno.codigo_externo)
+        ).all()
+        for ext, pct in ext_rows:
+            ext_by_product.setdefault(ext.producto_id, []).append(
+                ProductExternalCodeSummary(
+                    id=ext.id,
+                    codigo_externo=ext.codigo_externo,
+                    porcentaje_id=ext.porcentaje_id,
+                    porcentaje_valor=pct.valor,
+                    porcentaje_nombre=pct.nombre,
+                    activo=ext.activo,
+                )
+            )
+
+    items: list[ProductOutput] = []
+    for item in products:
+        out = ProductOutput.model_validate(item)
+        out.codigos_externos = ext_by_product.get(item.id, [])
+        items.append(out)
+
+    return ProductPage(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.post("/productos", response_model=ProductOutput, status_code=status.HTTP_201_CREATED, tags=["Productos"])
