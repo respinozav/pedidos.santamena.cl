@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select, text
+from sqlalchemy import String, cast, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import AdminUser, DatabaseSession
@@ -256,14 +256,15 @@ def list_admin_products(
     search_text = search if isinstance(search, str) else getattr(search, "default", None)
     if search_text:
         trimmed = search_text.strip()
+        code_term = trimmed.lstrip("#")
         filters = (
             Producto.nombre.ilike(f"%{trimmed}%")
-            | Producto.codigointerno.ilike(f"%{trimmed}%")
+            | Producto.codigointerno.ilike(f"%{code_term}%")
         )
-        if trimmed.isdigit():
+        if code_term:
             filters = filters | Producto.id.in_(
                 select(CodigoExterno.producto_id).where(
-                    CodigoExterno.codigo_externo == int(trimmed),
+                    cast(CodigoExterno.codigo_externo, String).ilike(f"%{code_term}%"),
                     CodigoExterno.eliminado_at.is_(None),
                 )
             )

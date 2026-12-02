@@ -210,8 +210,8 @@ function ProductManager({ categories = [] }) {
     searchField.className = "product-search";
     const searchInput = document.createElement("input");
     searchInput.className = "form-control";
-    searchInput.placeholder = "Buscar por nombre o código";
-    searchInput.setAttribute("aria-label", "Buscar producto por nombre o código");
+    searchInput.placeholder = "Buscar por nombre, cód. interno o externo";
+    searchInput.setAttribute("aria-label", "Buscar producto por nombre, código interno o externo");
     searchField.append(searchInput);
     const stockField = document.createElement("div");
     stockField.className = "product-stock-filter";
@@ -332,19 +332,29 @@ function ProductManager({ categories = [] }) {
   }
 
   const productRows = useMemo(() => {
+    const term = productSearch.trim().toLowerCase();
+    const codeTerm = term.replace(/^#/, "");
     const rows = [];
     for (const item of products) {
       const externalCodes = item.codigos_externos ?? [];
       if (!externalCodes.length) {
         rows.push({ key: item.id, item, ext: null });
-      } else {
-        for (const ext of externalCodes) {
-          rows.push({ key: `${item.id}-${ext.id}`, item, ext });
-        }
+        continue;
+      }
+      const productMatches =
+        !term ||
+        item.nombre.toLowerCase().includes(term) ||
+        (item.codigointerno || item.codigo || "").toLowerCase().includes(codeTerm);
+      const matchingCodes =
+        term && !productMatches
+          ? externalCodes.filter((ext) => String(ext.codigo_externo).includes(codeTerm))
+          : externalCodes;
+      for (const ext of matchingCodes) {
+        rows.push({ key: `${item.id}-${ext.id}`, item, ext });
       }
     }
     return rows;
-  }, [products]);
+  }, [products, productSearch]);
 
   const totalPages = Math.max(1, Math.ceil(productRows.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
