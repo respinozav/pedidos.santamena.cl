@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Boxes, CheckCircle2, ClipboardList, Eye, FolderTree, Hash, LayoutDashboard, LogOut, MapPin, Menu, Package, Pencil, Percent, Plus, Save, Search, Settings, ShoppingBag, Tag, Users, X } from "lucide-react";
 import "bootstrap/dist/css/bootstrap.min.css";
@@ -363,6 +363,29 @@ function ProductManager({ categories = [] }) {
     }
   }
 
+  const productRows = useMemo(() => {
+    const rows = [];
+    for (const item of products) {
+      const externalCodes = item.codigos_externos ?? [];
+      if (!externalCodes.length) {
+        rows.push({ key: item.id, item, ext: null });
+      } else {
+        for (const ext of externalCodes) {
+          rows.push({ key: `${item.id}-${ext.id}`, item, ext });
+        }
+      }
+    }
+    return rows;
+  }, [products]);
+
+  const formatExtPct = (ext) => {
+    if (!ext) return "-";
+    if (ext.porcentaje_valor !== null && ext.porcentaje_valor !== undefined) {
+      return `${Number(ext.porcentaje_valor)}%`;
+    }
+    return ext.porcentaje_nombre || "-";
+  };
+
   return (
     <>
       <header className="admin-topbar">
@@ -401,7 +424,7 @@ function ProductManager({ categories = [] }) {
               <h2>Listado de productos</h2>
               <p>Productos activos e inactivos del catálogo.</p>
             </div>
-            <span className="panel-count">{products.length} registros</span>
+            <span className="panel-count">{productRows.length} registros</span>
           </div>
           {notice && (
             <div className="alert alert-success alert-dismissible fade show mt-3 category-notice">
@@ -430,14 +453,8 @@ function ProductManager({ categories = [] }) {
                 <span>Estado</span>
                 <span>Acciones</span>
               </div>
-              {products.map((item) => {
-                const externalCodes = item.codigos_externos ?? [];
-                const formatPct = (ext) =>
-                  ext.porcentaje_valor !== null && ext.porcentaje_valor !== undefined
-                    ? `${Number(ext.porcentaje_valor)}%`
-                    : ext.porcentaje_nombre || "-";
-                return (
-                <div className="product-row" key={item.id}>
+              {productRows.map(({ key, item, ext }) => (
+                <div className="product-row" key={key}>
                   <div className="product-name">
                     <span className="product-thumb">
                       {imageSource(item.imagen_url) ? (
@@ -449,13 +466,11 @@ function ProductManager({ categories = [] }) {
                     <div>
                       <strong>{item.nombre}</strong>
                       <small>#{item.codigointerno || item.codigo}</small>
-                      {externalCodes.length > 0 && (
+                      {ext && (
                         <div className="product-mobile-codes d-md-none">
-                          {externalCodes.map((ext) => (
-                            <span className="product-code-pill" key={ext.id}>
-                              {formatPct(ext)} · #{ext.codigo_externo}
-                            </span>
-                          ))}
+                          <span className="product-code-pill">
+                            {formatExtPct(ext)} · #{ext.codigo_externo}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -464,23 +479,15 @@ function ProductManager({ categories = [] }) {
                     {item.categoria?.nombre || categoryName(item.categoria_id)}
                   </span>
                   <div className="product-code-list">
-                    {externalCodes.length ? (
-                      externalCodes.map((ext) => (
-                        <span className="product-code-pill" key={ext.id}>
-                          {formatPct(ext)}
-                        </span>
-                      ))
+                    {ext ? (
+                      <span className="product-code-pill">{formatExtPct(ext)}</span>
                     ) : (
                       <span className="text-muted">-</span>
                     )}
                   </div>
                   <div className="product-code-list">
-                    {externalCodes.length ? (
-                      externalCodes.map((ext) => (
-                        <span className="product-code-pill" key={ext.id}>
-                          #{ext.codigo_externo}
-                        </span>
-                      ))
+                    {ext ? (
+                      <span className="product-code-pill">#{ext.codigo_externo}</span>
                     ) : (
                       <span className="text-muted">-</span>
                     )}
@@ -507,8 +514,7 @@ function ProductManager({ categories = [] }) {
                     <Pencil size={16} />
                   </button>
                 </div>
-                );
-              })}
+              ))}
             </div>
           )}
         </section>
