@@ -153,6 +153,7 @@ function ProductManager({ categories = [] }) {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [stockThreshold, setStockThreshold] = useState("");
+  const [viewMode, setViewMode] = useState("all");
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [product, setProduct] = useState(null);
@@ -228,7 +229,15 @@ function ProductManager({ categories = [] }) {
       "Filtrar productos con stock menor a",
     );
     stockField.append(stockLabel, stockInput);
-    filters.append(categorySelect, searchField, stockField);
+    const viewSelect = document.createElement("select");
+    viewSelect.className = "form-select";
+    viewSelect.setAttribute("aria-label", "Modo de vista de productos");
+    viewSelect.append(
+      new Option("Todos (por cód. externo)", "all"),
+      new Option("Productos únicos (Distinct)", "distinct"),
+    );
+    viewSelect.value = viewMode;
+    filters.append(categorySelect, searchField, viewSelect, stockField);
     table.before(filters);
     function filterProducts() {
       setSelectedCategory(categorySelect.value);
@@ -236,13 +245,19 @@ function ProductManager({ categories = [] }) {
       setStockThreshold(stockInput.value);
       setPage(1);
     }
+    function changeViewMode() {
+      setViewMode(viewSelect.value);
+      setPage(1);
+    }
     categorySelect.addEventListener("change", filterProducts);
     searchInput.addEventListener("input", filterProducts);
     stockInput.addEventListener("input", filterProducts);
+    viewSelect.addEventListener("change", changeViewMode);
     return () => {
       categorySelect.removeEventListener("change", filterProducts);
       searchInput.removeEventListener("input", filterProducts);
       stockInput.removeEventListener("input", filterProducts);
+      viewSelect.removeEventListener("change", changeViewMode);
       filters.remove();
     };
   }, [categories, loading]);
@@ -338,7 +353,7 @@ function ProductManager({ categories = [] }) {
     for (const item of products) {
       const externalCodes = item.codigos_externos ?? [];
       if (!externalCodes.length) {
-        rows.push({ key: item.id, item, ext: null });
+        rows.push({ key: item.id, item, extList: [] });
         continue;
       }
       const productMatches =
@@ -349,12 +364,16 @@ function ProductManager({ categories = [] }) {
         term && !productMatches
           ? externalCodes.filter((ext) => String(ext.codigo_externo).includes(codeTerm))
           : externalCodes;
-      for (const ext of matchingCodes) {
-        rows.push({ key: `${item.id}-${ext.id}`, item, ext });
+      if (viewMode === "distinct") {
+        rows.push({ key: item.id, item, extList: matchingCodes });
+      } else {
+        for (const ext of matchingCodes) {
+          rows.push({ key: `${item.id}-${ext.id}`, item, extList: [ext] });
+        }
       }
     }
     return rows;
-  }, [products, productSearch]);
+  }, [products, productSearch, viewMode]);
 
   const totalPages = Math.max(1, Math.ceil(productRows.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
@@ -438,7 +457,7 @@ function ProductManager({ categories = [] }) {
                 <span>Estado</span>
                 <span>Acciones</span>
               </div>
-              {paginatedRows.map(({ key, item, ext }) => (
+              {paginatedRows.map(({ key, item, extList }) => (
                 <div className="product-row" key={key}>
                   <div className="product-name">
                     <span className="product-thumb">
@@ -451,11 +470,13 @@ function ProductManager({ categories = [] }) {
                     <div>
                       <strong>{item.nombre}</strong>
                       <small>#{item.codigointerno || item.codigo}</small>
-                      {ext && (
+                      {extList.length > 0 && (
                         <div className="product-mobile-codes d-md-none">
-                          <span className="product-code-pill">
-                            {formatExtPct(ext)} · #{ext.codigo_externo}
-                          </span>
+                          {extList.map((ext) => (
+                            <span className="product-code-pill" key={ext.id}>
+                              {formatExtPct(ext)} · #{ext.codigo_externo}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -464,15 +485,23 @@ function ProductManager({ categories = [] }) {
                     {item.categoria?.nombre || categoryName(item.categoria_id)}
                   </span>
                   <div className="product-code-list">
-                    {ext ? (
-                      <span className="product-code-pill">{formatExtPct(ext)}</span>
+                    {extList.length ? (
+                      extList.map((ext) => (
+                        <span className="product-code-pill" key={ext.id}>
+                          {formatExtPct(ext)}
+                        </span>
+                      ))
                     ) : (
                       <span className="text-muted">-</span>
                     )}
                   </div>
                   <div className="product-code-list">
-                    {ext ? (
-                      <span className="product-code-pill">#{ext.codigo_externo}</span>
+                    {extList.length ? (
+                      extList.map((ext) => (
+                        <span className="product-code-pill" key={ext.id}>
+                          #{ext.codigo_externo}
+                        </span>
+                      ))
                     ) : (
                       <span className="text-muted">-</span>
                     )}
