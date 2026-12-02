@@ -69,9 +69,33 @@ class ProductInput(BaseModel):
             raise ValueError("La imagen debe estar codificada en Base64") from error
         if not image.startswith(b"\xff\xd8\xff"):
             raise ValueError("La imagen debe ser un archivo JPG")
-        if len(image) > 5 * 1024 * 1024:
-            raise ValueError("La imagen JPG no puede superar 5 MB")
+        if len(image) > 400 * 1024:
+            raise ValueError("La imagen JPG no puede superar 400 KB")
         return value
+
+
+class ProductImageOptimizeInput(BaseModel):
+    imagen_url: str
+
+    @field_validator("imagen_url")
+    @classmethod
+    def validate_jpeg_input(cls, value: str) -> str:
+        try:
+            image = base64.b64decode(value, validate=True)
+        except ValueError as error:
+            raise ValueError("La imagen debe estar codificada en Base64") from error
+        if not image.startswith(b"\xff\xd8\xff"):
+            raise ValueError("La imagen debe ser un archivo JPG")
+        if len(image) > 10 * 1024 * 1024:
+            raise ValueError("La imagen original no puede superar 10 MB")
+        return value
+
+
+class ProductImageOptimizeOutput(BaseModel):
+    imagen_url: str
+    original_bytes: int
+    compressed_bytes: int
+    reduced: bool
 
 
 class ProductExternalCodeSummary(ORMModel):

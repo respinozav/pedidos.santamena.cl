@@ -1,3 +1,4 @@
+import base64
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
@@ -31,6 +32,8 @@ from app.schemas.dto import (
     PercentageInput,
     PercentageOutput,
     ProductExternalCodeSummary,
+    ProductImageOptimizeInput,
+    ProductImageOptimizeOutput,
     ProductInput,
     ProductOutput,
     ProductPage,
@@ -41,6 +44,7 @@ from app.schemas.dto import (
     UserOutput,
     UserUpdate,
 )
+from app.services.images import MAX_PRODUCT_IMAGE_BYTES, compress_jpeg_to_max_bytes
 from app.services.ordering import CustomerAccessService, OrderService
 from app.services.pricing import customer_product_price
 
@@ -307,6 +311,21 @@ def list_admin_products(
         items.append(out)
 
     return ProductPage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.post("/productos/optimizar-imagen", response_model=ProductImageOptimizeOutput, tags=["Productos"])
+def optimize_product_image(payload: ProductImageOptimizeInput, _: AdminUser) -> ProductImageOptimizeOutput:
+    raw_bytes = base64.b64decode(payload.imagen_url, validate=True)
+    try:
+        compressed = compress_jpeg_to_max_bytes(raw_bytes, MAX_PRODUCT_IMAGE_BYTES)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    return ProductImageOptimizeOutput(
+        imagen_url=base64.b64encode(compressed).decode("ascii"),
+        original_bytes=len(raw_bytes),
+        compressed_bytes=len(compressed),
+        reduced=len(compressed) < len(raw_bytes),
+    )
 
 
 @router.post("/productos", response_model=ProductOutput, status_code=status.HTTP_201_CREATED, tags=["Productos"])

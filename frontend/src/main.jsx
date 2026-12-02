@@ -232,6 +232,8 @@ function ProductManager({ categories = [] }) {
   const [form, setForm] = useState(blankProduct);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [imageNotice, setImageNotice] = useState("");
+  const [optimizingImage, setOptimizingImage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -363,13 +365,16 @@ function ProductManager({ categories = [] }) {
   async function attachImage(event) {
     const [file] = event.target.files;
     if (!file) return;
+    const maxBytes = 400 * 1024;
     if ((file.type && file.type !== "image/jpeg") || !/\.jpe?g$/i.test(file.name)) {
       setError("Adjunta solo una imagen JPG o JPEG.");
+      setImageNotice("");
       event.target.value = "";
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("La imagen JPEG no puede superar 5 MB.");
+    if (file.size > 10 * 1024 * 1024) {
+      setError("La imagen original no puede superar 10 MB.");
+      setImageNotice("");
       event.target.value = "";
       return;
     }
@@ -377,18 +382,49 @@ function ProductManager({ categories = [] }) {
       const header = new Uint8Array(await file.slice(0, 3).arrayBuffer());
       if (header[0] !== 0xff || header[1] !== 0xd8 || header[2] !== 0xff) {
         setError("El archivo seleccionado no es un JPEG válido (solo se permiten imágenes .jpg o .jpeg reales).");
+        setImageNotice("");
         event.target.value = "";
         return;
       }
     } catch {
       setError("No fue posible validar el archivo JPEG.");
+      setImageNotice("");
       event.target.value = "";
       return;
     }
     setError("");
     const reader = new FileReader();
-    reader.onload = () =>
-      setField("imagen_url", String(reader.result).split(",")[1]);
+    reader.onload = async () => {
+      const base64 = String(reader.result).split(",")[1];
+      if (file.size <= maxBytes) {
+        setField("imagen_url", base64);
+        setImageNotice(`Vista previa lista (${Math.round(file.size / 1024)} KB, dentro del máximo de 400 KB).`);
+        return;
+      }
+      const originalKb = Math.round(file.size / 1024);
+      setOptimizingImage(true);
+      setImageNotice(`La imagen pesa ${originalKb} KB y supera el máximo de 400 KB. Reduciendo automáticamente...`);
+      try {
+        const { data } = await api.post("/productos/optimizar-imagen", { imagen_url: base64 });
+        setField("imagen_url", data.imagen_url);
+        const finalKb = Math.round(data.compressed_bytes / 1024);
+        setImageNotice(
+          `Imagen reducida automáticamente de ${originalKb} KB a ${finalKb} KB (máximo 400 KB). Revisa la vista previa antes de guardar.`
+        );
+      } catch (requestError) {
+        const statusCode = requestError?.response?.status;
+        const detail = requestError?.response?.data?.detail;
+        setError(
+          statusCode === 413
+            ? "La imagen original supera el límite de transferencia del servidor (HTTP 413). Sube una foto más liviana."
+            : (typeof detail === "string" ? detail : "No fue posible reducir la imagen a 400 KB.")
+        );
+        setImageNotice("");
+        event.target.value = "";
+      } finally {
+        setOptimizingImage(false);
+      }
+    };
     reader.readAsDataURL(file);
   }
 
@@ -866,20 +902,29 @@ function ProductManager({ categories = [] }) {
                     className="form-control"
                     type="file"
                     accept=".jpg,.jpeg,image/jpeg"
+                    disabled={optimizingImage}
                     onChange={attachImage}
                   />
                   <small className="form-text">
-                    Solo JPG, máximo 5 MB. Se guarda en Base64.
+                    Solo JPG/JPEG, máximo fijo 400 KB. Si supera 400 KB se reduce automáticamente.
                   </small>
                 </div>
               </div>
+              {imageNotice && (
+                <div className="alert alert-info mt-3 mb-0">
+                  {imageNotice}
+                </div>
+              )}
               {imageSource(form.imagen_url) && (
                 <div className="image-preview">
                   <img src={imageSource(form.imagen_url)} alt="Vista previa" />
                   <button
                     className="btn btn-link btn-sm"
                     type="button"
-                    onClick={() => setField("imagen_url", "")}
+                    onClick={() => {
+                      setField("imagen_url", "");
+                      setImageNotice("");
+                    }}
                   >
                     Quitar imagen
                   </button>
@@ -947,6 +992,8 @@ function UserManager() {
   const [form, setForm] = useState(blankUser);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [imageNotice, setImageNotice] = useState("");
+  const [optimizingImage, setOptimizingImage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -1680,6 +1727,8 @@ function ExternalCodeManager() {
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [imageNotice, setImageNotice] = useState("");
+  const [optimizingImage, setOptimizingImage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
