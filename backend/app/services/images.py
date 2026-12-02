@@ -15,11 +15,11 @@ def _apply_logo_watermark(image: Image.Image) -> Image.Image:
     with Image.open(LOGO_PATH) as raw_logo:
         logo = ImageOps.exif_transpose(raw_logo).convert("RGBA")
 
-    target_width = max(100, int(image.width * 0.5))
+    target_width = max(140, int(image.width * 0.85))
     ratio = target_width / max(1, logo.width)
     target_height = max(1, int(logo.height * ratio))
 
-    max_height = max(80, int(image.height * 0.65))
+    max_height = max(120, int(image.height * 0.85))
     if target_height > max_height:
         target_height = max_height
         target_width = max(1, int(logo.width * (target_height / max(1, logo.height))))
@@ -27,7 +27,7 @@ def _apply_logo_watermark(image: Image.Image) -> Image.Image:
     logo = logo.resize((target_width, target_height), Image.Resampling.LANCZOS)
 
     # Make near-white background transparent and keep logo strokes semi-transparent.
-    alpha = logo.convert("L").point(lambda lum: 0 if lum > 235 else 115)
+    alpha = logo.convert("L").point(lambda lum: 0 if lum > 235 else 145)
     logo.putalpha(alpha)
 
     base = image.convert("RGBA")
