@@ -1485,9 +1485,27 @@ function ExternalCodeManager() {
       setError("Selecciona un porcentaje.");
       return;
     }
+    const parsedCode = parseInt(form.codigo_externo, 10);
+    const duplicateCode = items.some(
+      (item) => item.id !== selectedItem?.id && Number(item.codigo_externo) === parsedCode
+    );
+    if (duplicateCode) {
+      setError("El código externo ya está registrado.");
+      return;
+    }
+    const duplicatePair = items.some(
+      (item) =>
+        item.id !== selectedItem?.id &&
+        item.producto_id === form.producto_id &&
+        item.porcentaje_id === form.porcentaje_id
+    );
+    if (duplicatePair) {
+      setError("Ya existe un código externo configurado para este producto y porcentaje.");
+      return;
+    }
     setSaving(true);
     const payload = {
-      codigo_externo: parseInt(form.codigo_externo, 10),
+      codigo_externo: parsedCode,
       producto_id: form.producto_id,
       porcentaje_id: form.porcentaje_id,
       activo: Boolean(form.activo),
