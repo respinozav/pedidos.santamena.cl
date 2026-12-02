@@ -136,6 +136,78 @@ function AdminAccess({ onLogin, onCustomerAccess }) {
   </form></main>;
 }
 
+function useTablePagination(items, initialRowsPerPage = 10) {
+  const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(initialRowsPerPage);
+  const totalPages = Math.max(1, Math.ceil(items.length / rowsPerPage));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (currentPage - 1) * rowsPerPage;
+    return items.slice(start, start + rowsPerPage);
+  }, [items, currentPage, rowsPerPage]);
+
+  return {
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    totalPages,
+    currentPage,
+    paginatedItems,
+    totalItems: items.length,
+  };
+}
+
+function TablePagination({
+  currentPage,
+  totalPages,
+  totalItems,
+  rowsPerPage,
+  onPageChange,
+  onRowsPerPageChange,
+}) {
+  if (!totalItems) return null;
+  return (
+    <nav className="product-pagination" aria-label="Paginación de registros">
+      <small>
+        Página {currentPage} de {totalPages} · {totalItems} registros
+      </small>
+      <div className="product-pagination-controls">
+        <select
+          className="form-select form-select-sm product-page-size"
+          aria-label="Líneas por página"
+          value={rowsPerPage}
+          onChange={(event) => {
+            onRowsPerPageChange(Number(event.target.value));
+            onPageChange(1);
+          }}
+        >
+          <option value={10}>10 por página</option>
+          <option value={20}>20 por página</option>
+          <option value={50}>50 por página</option>
+          <option value={100}>100 por página</option>
+        </select>
+        <button
+          className="btn btn-outline-primary btn-sm"
+          type="button"
+          disabled={currentPage <= 1}
+          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+        >
+          Atrás
+        </button>
+        <button
+          className="btn btn-primary btn-sm"
+          type="button"
+          disabled={currentPage >= totalPages}
+          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+        >
+          Siguiente
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 function ProductManager({ categories = [] }) {
   const blankProduct = {
     categoria_id: "",
@@ -604,7 +676,7 @@ function ProductManager({ categories = [] }) {
                   }}
                 >
                   <option value={10}>10 por página</option>
-                  <option value={12}>12 por página</option>
+                  <option value={20}>20 por página</option>
                   <option value={50}>50 por página</option>
                   <option value={100}>100 por página</option>
                 </select>
@@ -1717,6 +1789,8 @@ function ExternalCodeManager() {
     return codeMatch || prodNameMatch || prodCodeMatch;
   });
 
+  const externalCodePagination = useTablePagination(filteredItems);
+
   return (
     <>
       <header className="admin-topbar">
@@ -1759,7 +1833,10 @@ function ExternalCodeManager() {
                 className="form-control"
                 placeholder="Buscar por código o producto..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  externalCodePagination.setPage(1);
+                }}
               />
             </div>
           </div>
@@ -1782,8 +1859,8 @@ function ExternalCodeManager() {
                 <span>Estado</span>
                 <span>Acciones</span>
               </div>
-              {filteredItems.length ? (
-                filteredItems.map((item) => (
+              {externalCodePagination.paginatedItems.length ? (
+                externalCodePagination.paginatedItems.map((item) => (
                   <div className="external-code-row" key={item.id}>
                     <strong>#{item.codigo_externo}</strong>
                     <div>
@@ -1815,6 +1892,16 @@ function ExternalCodeManager() {
                 </p>
               )}
             </div>
+          )}
+          {!loading && (
+            <TablePagination
+              currentPage={externalCodePagination.currentPage}
+              totalPages={externalCodePagination.totalPages}
+              totalItems={externalCodePagination.totalItems}
+              rowsPerPage={externalCodePagination.rowsPerPage}
+              onPageChange={externalCodePagination.setPage}
+              onRowsPerPageChange={externalCodePagination.setRowsPerPage}
+            />
           )}
         </section>
       </div>
@@ -2125,6 +2212,8 @@ function AdminOrderManager() {
       && (!to || (createdAt && createdAt <= to));
   });
 
+  const orderPagination = useTablePagination(visibleOrders);
+
   const dateFormatter = new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeStyle: "short" });
   return (
     <>
@@ -2272,7 +2361,7 @@ function AdminOrderManager() {
                 <span>Acciones</span>
                 <span>Exportar PDF</span>
               </div>
-              {visibleOrders.map((order) => (
+              {orderPagination.paginatedItems.map((order) => (
                 <article className="admin-order-row" key={order.id}>
                   <div>
                     <strong>Pedido {order.id.slice(0, 8).toUpperCase()}</strong>
@@ -2325,6 +2414,16 @@ function AdminOrderManager() {
                 </p>
               )}
             </div>
+          )}
+          {!loading && (
+            <TablePagination
+              currentPage={orderPagination.currentPage}
+              totalPages={orderPagination.totalPages}
+              totalItems={orderPagination.totalItems}
+              rowsPerPage={orderPagination.rowsPerPage}
+              onPageChange={orderPagination.setPage}
+              onRowsPerPageChange={orderPagination.setRowsPerPage}
+            />
           )}
         </section>
       </div>
@@ -2671,8 +2770,9 @@ function CreditManager() {
   const dateFormatter = new Intl.DateTimeFormat("es-CL", { dateStyle: "short" });
   const customerName = (credit) => credit.cliente.nombre || credit.cliente.rut || credit.cliente.celular || "Cliente";
   const dueDays = (credit) => Math.max(0, Math.ceil((new Date(credit.fecha_vencimiento) - new Date()) / 86_400_000));
+  const creditPagination = useTablePagination(credits);
 
-  return <><header className="admin-topbar"><div className="topbar-title"><p className="eyebrow mb-1">COBRANZAS</p><h1>Créditos</h1></div><div className="topbar-actions"><span className="topbar-date d-none d-sm-inline">Seguimiento de cuentas por cobrar</span></div></header><div className="admin-content"><section className="admin-summary"><div><p className="eyebrow">CRÉDITOS</p><h2>{paidFilter === "pending" ? "Créditos pendientes" : "Historial de créditos pagados"}</h2><p>Controla los plazos de pago registrados al entregar los pedidos.</p></div><div className="summary-metric"><span>{credits.length}</span><small>{paidFilter === "pending" ? "Pendientes de pago" : "Pagados"}</small></div></section><section className="content-panel"><div className="panel-heading"><div><h2>Listado de créditos</h2><p>Consulta vencimientos y registra pagos recibidos.</p></div><span className="panel-count">{credits.length} registros</span></div><div className="credit-filters"><label htmlFor="credit-status">Vista</label><select id="credit-status" className="form-select" value={paidFilter} onChange={(event) => setPaidFilter(event.target.value)}><option value="pending">Pendientes</option><option value="paid">Historial pagados</option></select></div>{notice && <div className="alert alert-success mt-3 mb-0 category-notice"><CheckCircle2 size={18} />{notice}<button className="btn-close" type="button" onClick={() => setNotice("")} /></div>}{error && <div className="alert alert-danger mt-3 mb-0">{error}</div>}{loading ? <p className="mt-4 text-secondary">Cargando créditos...</p> : <div className="credit-table mt-4"><div className="credit-table-head"><span>Cliente</span><span>Pedido</span><span>Días crédito</span><span>Entrega</span><span>Días al vencimiento</span><span>Vencimiento</span><span>{paidFilter === "paid" ? "Fecha pago" : "Acciones"}</span></div>{credits.length ? credits.map((credit) => <article className="credit-row" key={credit.id}><div><strong>{customerName(credit)}</strong><small>{credit.cliente.rut || credit.cliente.celular || "Sin identificador"}</small></div><strong>#{credit.pedido.id.slice(0, 8).toUpperCase()}</strong><span>{credit.dias_credito}</span><span>{dateFormatter.format(new Date(credit.fecha_entrega))}</span><span>{paidFilter === "pending" ? dueDays(credit) : "-"}</span><span>{dateFormatter.format(new Date(credit.fecha_vencimiento))}</span>{paidFilter === "paid" ? <span>{credit.fecha_pago ? dateFormatter.format(new Date(credit.fecha_pago)) : "-"}</span> : <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => { setPaymentDate(new Date().toISOString().slice(0, 10)); setSelectedCredit(credit); }}>Marcar pagado</button>}</article>) : <p className="history-filter-empty">No hay créditos {paidFilter === "pending" ? "pendientes" : "pagados"}.</p>}</div>}</section></div>{selectedCredit && <div className="modal-backdrop-custom"><section className="category-modal confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="credit-payment-title"><header><div><p className="eyebrow">REGISTRAR PAGO</p><h2 id="credit-payment-title">¿Confirmar pago del crédito?</h2></div><button className="icon-button" type="button" onClick={() => setSelectedCredit(null)} aria-label="Cerrar confirmación"><X size={19} /></button></header><div className="modal-body-custom"><p>El crédito del pedido <strong>#{selectedCredit.pedido.id.slice(0, 8).toUpperCase()}</strong> quedará marcado como pagado.</p><label className="form-label" htmlFor="credit-payment-date">Fecha de pago</label><input id="credit-payment-date" className="form-control" type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} required /></div><footer><button className="btn btn-light" type="button" disabled={saving} onClick={() => setSelectedCredit(null)}>No</button><button className="btn btn-primary" type="button" disabled={saving || !paymentDate} onClick={confirmPayment}>{saving ? "Guardando..." : "Sí, marcar pagado"}</button></footer></section></div>}</>;
+  return <><header className="admin-topbar"><div className="topbar-title"><p className="eyebrow mb-1">COBRANZAS</p><h1>Créditos</h1></div><div className="topbar-actions"><span className="topbar-date d-none d-sm-inline">Seguimiento de cuentas por cobrar</span></div></header><div className="admin-content"><section className="admin-summary"><div><p className="eyebrow">CRÉDITOS</p><h2>{paidFilter === "pending" ? "Créditos pendientes" : "Historial de créditos pagados"}</h2><p>Controla los plazos de pago registrados al entregar los pedidos.</p></div><div className="summary-metric"><span>{credits.length}</span><small>{paidFilter === "pending" ? "Pendientes de pago" : "Pagados"}</small></div></section><section className="content-panel"><div className="panel-heading"><div><h2>Listado de créditos</h2><p>Consulta vencimientos y registra pagos recibidos.</p></div><span className="panel-count">{credits.length} registros</span></div><div className="credit-filters"><label htmlFor="credit-status">Vista</label><select id="credit-status" className="form-select" value={paidFilter} onChange={(event) => { setPaidFilter(event.target.value); creditPagination.setPage(1); }}><option value="pending">Pendientes</option><option value="paid">Historial pagados</option></select></div>{notice && <div className="alert alert-success mt-3 mb-0 category-notice"><CheckCircle2 size={18} />{notice}<button className="btn-close" type="button" onClick={() => setNotice("")} /></div>}{error && <div className="alert alert-danger mt-3 mb-0">{error}</div>}{loading ? <p className="mt-4 text-secondary">Cargando créditos...</p> : <><div className="credit-table mt-4"><div className="credit-table-head"><span>Cliente</span><span>Pedido</span><span>Días crédito</span><span>Entrega</span><span>Días al vencimiento</span><span>Vencimiento</span><span>{paidFilter === "paid" ? "Fecha pago" : "Acciones"}</span></div>{creditPagination.paginatedItems.length ? creditPagination.paginatedItems.map((credit) => <article className="credit-row" key={credit.id}><div><strong>{customerName(credit)}</strong><small>{credit.cliente.rut || credit.cliente.celular || "Sin identificador"}</small></div><strong>#{credit.pedido.id.slice(0, 8).toUpperCase()}</strong><span>{credit.dias_credito}</span><span>{dateFormatter.format(new Date(credit.fecha_entrega))}</span><span>{paidFilter === "pending" ? dueDays(credit) : "-"}</span><span>{dateFormatter.format(new Date(credit.fecha_vencimiento))}</span>{paidFilter === "paid" ? <span>{credit.fecha_pago ? dateFormatter.format(new Date(credit.fecha_pago)) : "-"}</span> : <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => { setPaymentDate(new Date().toISOString().slice(0, 10)); setSelectedCredit(credit); }}>Marcar pagado</button>}</article>) : <p className="history-filter-empty">No hay créditos {paidFilter === "pending" ? "pendientes" : "pagados"}.</p>}</div><TablePagination currentPage={creditPagination.currentPage} totalPages={creditPagination.totalPages} totalItems={creditPagination.totalItems} rowsPerPage={creditPagination.rowsPerPage} onPageChange={creditPagination.setPage} onRowsPerPageChange={creditPagination.setRowsPerPage} /></>}</section></div>{selectedCredit && <div className="modal-backdrop-custom"><section className="category-modal confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="credit-payment-title"><header><div><p className="eyebrow">REGISTRAR PAGO</p><h2 id="credit-payment-title">¿Confirmar pago del crédito?</h2></div><button className="icon-button" type="button" onClick={() => setSelectedCredit(null)} aria-label="Cerrar confirmación"><X size={19} /></button></header><div className="modal-body-custom"><p>El crédito del pedido <strong>#{selectedCredit.pedido.id.slice(0, 8).toUpperCase()}</strong> quedará marcado como pagado.</p><label className="form-label" htmlFor="credit-payment-date">Fecha de pago</label><input id="credit-payment-date" className="form-control" type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} required /></div><footer><button className="btn btn-light" type="button" disabled={saving} onClick={() => setSelectedCredit(null)}>No</button><button className="btn btn-primary" type="button" disabled={saving || !paymentDate} onClick={confirmPayment}>{saving ? "Guardando..." : "Sí, marcar pagado"}</button></footer></section></div>}</>;
 }
 
 function AdminSalesDashboard() {
