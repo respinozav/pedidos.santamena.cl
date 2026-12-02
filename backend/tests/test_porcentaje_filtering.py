@@ -14,7 +14,6 @@ from app.models.entities import (
     CodigoExterno,
     Direccion,
     Estado,
-    Marca,
     Pedido,
     Porcentaje,
     Producto,
@@ -38,11 +37,9 @@ class TestPorcentajeFiltering(unittest.TestCase):
         self.estado_inicial = Estado(id=uuid.uuid4(), nombre="Pedido", activo=True)
         self.db.add(self.estado_inicial)
 
-        # Seed categories and brand
+        # Seed category
         self.categoria = Categoria(id=uuid.uuid4(), nombre="TABACOS", activo=True)
         self.db.add(self.categoria)
-        self.marca = Marca(id=uuid.uuid4(), categoria_id=self.categoria.id, nombre="KENT", activo=True)
-        self.db.add(self.marca)
 
         # Seed percentages: 0%, 2%, 3%
         self.pct_0 = Porcentaje(id=uuid.uuid4(), valor=Decimal("0.00"), nombre="0%", activo=True)
@@ -53,7 +50,7 @@ class TestPorcentajeFiltering(unittest.TestCase):
         # Seed products
         self.prod_zero = Producto(
             id=uuid.uuid4(),
-            marca_id=self.marca.id,
+            categoria_id=self.categoria.id,
             codigointerno="100",
             nombre="Producto Universal 0%",
             precio=Decimal("1000.00"),
@@ -62,7 +59,7 @@ class TestPorcentajeFiltering(unittest.TestCase):
         )
         self.prod_two = Producto(
             id=uuid.uuid4(),
-            marca_id=self.marca.id,
+            categoria_id=self.categoria.id,
             codigointerno="101",
             nombre="Producto Especial 2%",
             precio=Decimal("2000.00"),
@@ -71,7 +68,7 @@ class TestPorcentajeFiltering(unittest.TestCase):
         )
         self.prod_three = Producto(
             id=uuid.uuid4(),
-            marca_id=self.marca.id,
+            categoria_id=self.categoria.id,
             codigointerno="102",
             nombre="Producto Exclusivo 3%",
             precio=Decimal("3000.00"),
