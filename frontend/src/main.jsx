@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Boxes, CheckCircle2, ClipboardList, Eye, FolderTree, Hash, LayoutDashboard, LogOut, MapPin, Menu, Package, Pencil, Percent, Plus, Save, Search, Settings, ShoppingBag, Tag, Users, X } from "lucide-react";
+import { Boxes, CheckCircle2, ClipboardList, Download, Eye, FolderTree, Hash, LayoutDashboard, LogOut, MapPin, Menu, Package, Pencil, Percent, Plus, Save, Search, Settings, ShoppingBag, Tag, Users, X } from "lucide-react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./styles.css";
 import { api, getStoredAdminToken, setAdminToken, setUnauthorizedHandler } from "./services/api";
@@ -390,6 +390,54 @@ function ProductManager({ categories = [] }) {
     return ext.porcentaje_nombre || "-";
   };
 
+  function exportCsv() {
+    if (!productRows.length) return;
+    const escapeCell = (value) => {
+      const text = String(value ?? "");
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const headers = [
+      "Codigo Interno",
+      "Producto",
+      "Categoria",
+      "Porcentaje",
+      "Codigo Externo",
+      "Precio",
+      "Stock",
+      "Tributacion",
+      "Estado",
+    ];
+    const lines = [headers.map(escapeCell).join(",")];
+    for (const { item, extList } of productRows) {
+      const pctText = extList.length ? extList.map(formatExtPct).join(" | ") : "";
+      const extText = extList.length ? extList.map((ext) => ext.codigo_externo).join(" | ") : "";
+      lines.push(
+        [
+          item.codigointerno || item.codigo || "",
+          item.nombre,
+          item.categoria?.nombre || categoryName(item.categoria_id),
+          pctText,
+          extText,
+          Number(item.precio),
+          Number(item.cantidad),
+          item.afecto ? "Afecto" : "Exento",
+          item.activo ? "Activo" : "Inactivo",
+        ]
+          .map(escapeCell)
+          .join(",")
+      );
+    }
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `productos-santamena-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <>
       <header className="admin-topbar">
@@ -401,6 +449,15 @@ function ProductManager({ categories = [] }) {
           <span className="topbar-date d-none d-sm-inline">
             Gestión de Productos
           </span>
+          <button
+            className="btn btn-outline-primary"
+            type="button"
+            disabled={loading || !productRows.length}
+            onClick={exportCsv}
+          >
+            <Download size={18} />
+            Exportar CSV
+          </button>
           <button className="btn btn-primary" onClick={() => openProduct()}>
             <Plus size={18} />
             Nuevo producto
