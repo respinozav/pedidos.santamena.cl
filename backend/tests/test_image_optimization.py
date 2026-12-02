@@ -31,6 +31,19 @@ class TestImageOptimization(unittest.TestCase):
         self.assertLessEqual(len(compressed), MAX_PRODUCT_IMAGE_BYTES)
         self.assertTrue(compressed.startswith(b"\xff\xd8\xff"))
 
+    def test_compress_jpeg_applies_watermark_even_for_small_image(self) -> None:
+        white_img = Image.new("RGB", (400, 400), (255, 255, 255))
+        buf = io.BytesIO()
+        white_img.save(buf, format="JPEG", quality=95)
+        small_jpeg = buf.getvalue()
+        self.assertLessEqual(len(small_jpeg), MAX_PRODUCT_IMAGE_BYTES)
+
+        processed = compress_jpeg_to_max_bytes(small_jpeg, MAX_PRODUCT_IMAGE_BYTES)
+        self.assertLessEqual(len(processed), MAX_PRODUCT_IMAGE_BYTES)
+        with Image.open(io.BytesIO(processed)) as result_img:
+            extrema = result_img.convert("L").getextrema()
+            self.assertLess(extrema[0], 250)
+
     def test_compress_jpeg_rejects_non_jpeg_bytes(self) -> None:
         with self.assertRaises(ValueError):
             compress_jpeg_to_max_bytes(b"\x89PNG\r\n\x1a\nfake", MAX_PRODUCT_IMAGE_BYTES)

@@ -469,31 +469,30 @@ function ProductManager({ categories = [] }) {
     setError("");
     const originalKb = Math.round(file.size / 1024);
     let uploadBlob = file;
-    if (file.size > maxBytes) {
-      setOptimizingImage(true);
-      setImageNotice(`La imagen pesa ${originalKb} KB y supera el máximo de 400 KB. Reduciendo automáticamente...`);
-      if (file.size > 680 * 1024) {
-        try {
-          uploadBlob = await downscaleJpegForTransfer(file);
-        } catch {
-          uploadBlob = file;
-        }
+    setOptimizingImage(true);
+    setImageNotice(
+      file.size > maxBytes
+        ? `La imagen pesa ${originalKb} KB y supera el máximo de 400 KB. Aplicando sello de agua y reduciendo automáticamente...`
+        : `Procesando imagen (${originalKb} KB) con sello de agua...`
+    );
+    if (file.size > 680 * 1024) {
+      try {
+        uploadBlob = await downscaleJpegForTransfer(file);
+      } catch {
+        uploadBlob = file;
       }
     }
     const reader = new FileReader();
     reader.onload = async () => {
       const base64 = String(reader.result).split(",")[1];
-      if (file.size <= maxBytes) {
-        setField("imagen_url", base64);
-        setImageNotice(`Vista previa lista (${originalKb} KB, dentro del máximo de 400 KB).`);
-        return;
-      }
       try {
         const { data } = await api.post("/productos/optimizar-imagen", { imagen_url: base64 });
         setField("imagen_url", data.imagen_url);
         const finalKb = Math.round(data.compressed_bytes / 1024);
         setImageNotice(
-          `Imagen reducida automáticamente de ${originalKb} KB a ${finalKb} KB (máximo 400 KB). Revisa la vista previa antes de guardar.`
+          file.size > maxBytes
+            ? `Imagen con sello de agua reducida de ${originalKb} KB a ${finalKb} KB (máximo 400 KB). Revisa la vista previa antes de guardar.`
+            : `Vista previa lista con sello de agua (${finalKb} KB, dentro del máximo de 400 KB).`
         );
       } catch (requestError) {
         const statusCode = requestError?.response?.status;

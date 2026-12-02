@@ -1,22 +1,49 @@
 import io
+from pathlib import Path
 
 from PIL import Image, ImageOps
 
 MAX_PRODUCT_IMAGE_BYTES = 400 * 1024
+LOGO_PATH = Path(__file__).resolve().parents[2] / "assets" / "santa-mena-logo.jpg"
+
+
+def _apply_logo_watermark(image: Image.Image) -> Image.Image:
+    """Overlay a semi-transparent Santa Mena logo watermark in the bottom-right corner."""
+    if not LOGO_PATH.is_file():
+        return image
+
+    with Image.open(LOGO_PATH) as raw_logo:
+        logo = ImageOps.exif_transpose(raw_logo).convert("RGBA")
+
+    target_width = max(48, min(180, int(image.width * 0.2)))
+    ratio = target_width / max(1, logo.width)
+    target_height = max(1, int(logo.height * ratio))
+    logo = logo.resize((target_width, target_height), Image.Resampling.LANCZOS)
+
+    # Make near-white background transparent and keep logo strokes semi-transparent.
+    alpha = logo.convert("L").point(lambda lum: 0 if lum > 235 else 140)
+    logo.putalpha(alpha)
+
+    base = image.convert("RGBA")
+    margin = max(10, int(min(base.width, base.height) * 0.03))
+    pos_x = max(0, base.width - target_width - margin)
+    pos_y = max(0, base.height - target_height - margin)
+
+    overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    overlay.paste(logo, (pos_x, pos_y), logo)
+    return Image.alpha_composite(base, overlay).convert("RGB")
 
 
 def compress_jpeg_to_max_bytes(raw_bytes: bytes, max_bytes: int = MAX_PRODUCT_IMAGE_BYTES) -> bytes:
-    """Validate JPEG magic bytes and compress/resize with Pillow until <= max_bytes."""
+    """Validate JPEG magic bytes, apply logo watermark, and compress/resize until <= max_bytes."""
     if not raw_bytes.startswith(b"\xff\xd8\xff"):
         raise ValueError("La imagen debe ser un archivo JPG/JPEG válido")
-
-    if len(raw_bytes) <= max_bytes:
-        return raw_bytes
 
     with Image.open(io.BytesIO(raw_bytes)) as img:
         img = ImageOps.exif_transpose(img)
         if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
+        img = _apply_logo_watermark(img)
 
         current = img
         for _ in range(8):
