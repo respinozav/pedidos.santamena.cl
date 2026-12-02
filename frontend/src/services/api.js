@@ -8,7 +8,7 @@ export const api = axios.create({
 
 export function getStoredAdminToken() {
   try {
-    return window.sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    return window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -17,7 +17,7 @@ export function getStoredAdminToken() {
 export function setAdminToken(token) {
   if (token) {
     try {
-      window.sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+      window.localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
     } catch {
       // Ignore storage errors (e.g. private browsing restrictions)
     }
@@ -25,7 +25,7 @@ export function setAdminToken(token) {
     return;
   }
   try {
-    window.sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }

@@ -2576,7 +2576,7 @@ function AdminDashboard({ onLogout }) {
   const [saving, setSaving] = useState(false);
   const [section, setSection] = useState(() => {
     try {
-      return window.sessionStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || "summary";
+      return window.localStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || "summary";
     } catch {
       return "summary";
     }
@@ -2587,7 +2587,7 @@ function AdminDashboard({ onLogout }) {
 
   useEffect(() => {
     try {
-      window.sessionStorage.setItem(ADMIN_SECTION_STORAGE_KEY, section);
+      window.localStorage.setItem(ADMIN_SECTION_STORAGE_KEY, section);
     } catch {
       // Ignore storage errors
     }
@@ -3225,7 +3225,7 @@ function Shop({ customer, onLogout }) {
 
 function getStoredCustomer() {
   try {
-    const raw = window.sessionStorage.getItem(CUSTOMER_STORAGE_KEY);
+    const raw = window.localStorage.getItem(CUSTOMER_STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -3238,7 +3238,7 @@ function App() {
 
   function handleCustomerAccess(customerData) {
     try {
-      window.sessionStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(customerData));
+      window.localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(customerData));
     } catch {
       // Ignore storage errors
     }
@@ -3248,8 +3248,8 @@ function App() {
   function closeSession() {
     setAdminToken(null);
     try {
-      window.sessionStorage.removeItem(CUSTOMER_STORAGE_KEY);
-      window.sessionStorage.removeItem(ADMIN_SECTION_STORAGE_KEY);
+      window.localStorage.removeItem(CUSTOMER_STORAGE_KEY);
+      window.localStorage.removeItem(ADMIN_SECTION_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
