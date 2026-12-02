@@ -154,6 +154,7 @@ function ProductManager({ categories = [] }) {
   const [productSearch, setProductSearch] = useState("");
   const [stockThreshold, setStockThreshold] = useState("");
   const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [product, setProduct] = useState(null);
   const [form, setForm] = useState(blankProduct);
   const [notice, setNotice] = useState("");
@@ -175,7 +176,7 @@ function ProductManager({ categories = [] }) {
           category_id: selectedCategory || undefined,
           search: productSearch.trim() || undefined,
           stock_lt: stockThreshold === "" ? undefined : Number(stockThreshold),
-          page,
+          page: 1,
           page_size: adminPageSize,
         },
       });
@@ -191,7 +192,7 @@ function ProductManager({ categories = [] }) {
   useEffect(() => {
     const timer = setTimeout(loadProducts, 200);
     return () => clearTimeout(timer);
-  }, [selectedCategory, productSearch, stockThreshold, page]);
+  }, [selectedCategory, productSearch, stockThreshold]);
 
   useEffect(() => {
     const table = document.querySelector(".product-table");
@@ -245,39 +246,6 @@ function ProductManager({ categories = [] }) {
       filters.remove();
     };
   }, [categories, loading]);
-
-  useEffect(() => {
-    const table = document.querySelector(".product-table");
-    if (!table || totalProducts <= adminPageSize) return undefined;
-    const totalPages = Math.ceil(totalProducts / adminPageSize);
-    const pager = document.createElement("nav");
-    pager.className = "product-pagination";
-    pager.setAttribute("aria-label", "Paginación de productos");
-    const summary = document.createElement("small");
-    summary.textContent = `Página ${page} de ${totalPages} · ${totalProducts} productos`;
-    const previous = document.createElement("button");
-    previous.className = "btn btn-outline-primary btn-sm";
-    previous.type = "button";
-    previous.textContent = "Anterior";
-    previous.disabled = page === 1;
-    const next = document.createElement("button");
-    next.className = "btn btn-primary btn-sm";
-    next.type = "button";
-    next.textContent = "Siguiente";
-    next.disabled = page === totalPages;
-    const goPrevious = () => setPage((current) => Math.max(1, current - 1));
-    const goNext = () =>
-      setPage((current) => Math.min(totalPages, current + 1));
-    previous.addEventListener("click", goPrevious);
-    next.addEventListener("click", goNext);
-    pager.append(summary, previous, next);
-    table.after(pager);
-    return () => {
-      previous.removeEventListener("click", goPrevious);
-      next.removeEventListener("click", goNext);
-      pager.remove();
-    };
-  }, [page, totalProducts]);
 
   function setField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -378,6 +346,13 @@ function ProductManager({ categories = [] }) {
     return rows;
   }, [products]);
 
+  const totalPages = Math.max(1, Math.ceil(productRows.length / rowsPerPage));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedRows = useMemo(() => {
+    const start = (currentPage - 1) * rowsPerPage;
+    return productRows.slice(start, start + rowsPerPage);
+  }, [productRows, currentPage, rowsPerPage]);
+
   const formatExtPct = (ext) => {
     if (!ext) return "-";
     if (ext.porcentaje_valor !== null && ext.porcentaje_valor !== undefined) {
@@ -415,7 +390,7 @@ function ProductManager({ categories = [] }) {
           </div>
           <div className="summary-metric">
             <span>{products.length}</span>
-            <small>Productos registrados</small>
+            <small>Productos registrados ({productRows.length} por código externo)</small>
           </div>
         </section>
         <section className="content-panel">
@@ -453,7 +428,7 @@ function ProductManager({ categories = [] }) {
                 <span>Estado</span>
                 <span>Acciones</span>
               </div>
-              {productRows.map(({ key, item, ext }) => (
+              {paginatedRows.map(({ key, item, ext }) => (
                 <div className="product-row" key={key}>
                   <div className="product-name">
                     <span className="product-thumb">
@@ -516,6 +491,45 @@ function ProductManager({ categories = [] }) {
                 </div>
               ))}
             </div>
+          )}
+          {!loading && productRows.length > 0 && (
+            <nav className="product-pagination" aria-label="Paginación de productos">
+              <small>
+                Página {currentPage} de {totalPages} · {productRows.length} registros
+              </small>
+              <div className="product-pagination-controls">
+                <select
+                  className="form-select form-select-sm product-page-size"
+                  aria-label="Líneas por página"
+                  value={rowsPerPage}
+                  onChange={(event) => {
+                    setRowsPerPage(Number(event.target.value));
+                    setPage(1);
+                  }}
+                >
+                  <option value={10}>10 por página</option>
+                  <option value={12}>12 por página</option>
+                  <option value={50}>50 por página</option>
+                  <option value={100}>100 por página</option>
+                </select>
+                <button
+                  className="btn btn-outline-primary btn-sm"
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  Atrás
+                </button>
+                <button
+                  className="btn btn-primary btn-sm"
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </nav>
           )}
         </section>
       </div>
